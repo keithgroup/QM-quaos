@@ -67,6 +67,7 @@ pytest tests/ -v
 - ROHF references are defined for H through Ne. Heavier elements use `kind='atom_hf'`.
 - Sizes are reported for s and p shells. The QUAOs of d references are built but not sized.
 - The minimal ceiling is for closed-shell molecules.
+- With `from_gvbpp`, a lone pair's correlating orbital has no minimal-basis function to go into, so it is left out of the analyzed space (the pair's bonding orbital stays). Keeping it (`lone_pair_correlating=True`) makes the space larger than the minimal basis, and the QUAOs cannot span it. Pairs are classed by `pair_atoms` (Mulliken population of the bonding natural orbital above 0.15 on two or more atoms is a bond pair).
 
 ## License
 

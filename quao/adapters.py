@@ -8,9 +8,21 @@ def space_rhf(mf):
     return mf.mo_coeff[:, mf.mo_occ > 0]
 
 
-def space_gvbpp(g):
-    """GVB space of a converged gvbpp.GVBPP object: core, every pair's bonding and correlating orbital, open shells."""
-    n = g.ncore+2*g.n_pairs+getattr(g, 'n_open', 0); return g.mo_coeff[:, :n]
+def pair_atoms(g, threshold=0.15):
+    """Atoms of each GVB pair: those carrying a Mulliken population above ``threshold`` in the pair's bonding natural orbital (one atom: a lone pair)."""
+    mol = g.mol; S = mol.intor('int1e_ovlp'); lab = np.array([l[0] for l in mol.ao_labels(fmt=None)]); out = []
+    for p in range(g.n_pairs):
+        c = g.get_pair_orbitals(p)[:, 0]; pop = c*(S@c); q = np.array([pop[lab == a].sum() for a in range(mol.natm)]); out.append([int(a) for a in np.argsort(q)[::-1] if q[a] > threshold])
+    return out
+
+
+def space_gvbpp(g, lone_pair_correlating=False):
+    """GVB space of a converged gvbpp.GVBPP object: core, every pair's bonding orbital, the correlating orbitals of bond pairs, open shells.
+    A lone pair's correlating orbital has no minimal-basis function to go into, so with it the space is larger than the minimal basis and the QUAOs cannot
+    span it (``span_residual`` of order 1, erratic sizes); it is left out unless ``lone_pair_correlating=True``. For hydrocarbons nothing is left out."""
+    keep = list(range(g.ncore)); at = pair_atoms(g)
+    for p in range(g.n_pairs): keep += [g.ncore+2*p, g.ncore+2*p+1] if (len(at[p]) >= 2 or lone_pair_correlating) else [g.ncore+2*p]
+    n0 = g.ncore+2*g.n_pairs; keep += list(range(n0, n0+getattr(g, 'n_open', 0))); return g.mo_coeff[:, keep]
 
 
 def space_casscf(mc):
@@ -28,8 +40,9 @@ def from_rhf(mf, **kw):
     return QUAO(mf.mol, space_rhf(mf), source=f"{kind} occupied{' (density fitted)' if getattr(mf, 'with_df', None) else ''}", **kw)
 
 
-def from_gvbpp(g, **kw):
-    q = QUAO(g.mol, space_gvbpp(g), source=f'GVB-PP ({g.n_pairs} pairs, gvbpp)', **kw); q.pair_overlaps = np.asarray(g.overlaps); return q
+def from_gvbpp(g, lone_pair_correlating=False, **kw):
+    at = pair_atoms(g); nl = sum(len(a) < 2 for a in at)
+    q = QUAO(g.mol, space_gvbpp(g, lone_pair_correlating), source=f'GVB-PP ({g.n_pairs} pairs, {nl} lone, gvbpp)', **kw); q.pair_overlaps = np.asarray(g.overlaps); q.pair_atoms = at; return q
 
 
 def from_casscf(mc, **kw):

@@ -65,3 +65,13 @@ def test_casscf_and_gvbpp_agree_for_one_pair():
 def test_atom_hf_references_any_element():
     refs = quao.free_atom_references(['O', 'H'], 'cc-pvdz', kind='atom_hf')
     assert [l for l, _ in refs['O']] == [0, 0, 1] and [l for l, _ in refs['H']] == [0]
+
+
+def test_lone_pairs_left_out_of_gvb_space():
+    """HF with every valence pair correlated: the three lone-pair correlating orbitals have no minimal-basis home. Left out by default, the space is the minimal basis
+    (6 = F 1s 2s 2p + H 1s) and is spanned exactly; kept in, the space is larger than the minimal basis and is not spanned."""
+    gvbpp = pytest.importorskip('gvbpp')
+    mol = gto.M(atom='F 0 0 0; H 0 0 1.733', unit='Bohr', basis='cc-pvdz', verbose=0); mf = scf.RHF(mol).run(); g = gvbpp.GVBPP(mol, n_pairs=4); g.kernel(mf=mf, verbose=0, n_trials=0)
+    at = quao.pair_atoms(g); assert sorted(len(a) for a in at) == [1, 1, 1, 2]
+    q = quao.from_gvbpp(g); assert q.dim_space == q.dim_minimal == 6 and q.span_residual < 1e-8
+    assert quao.from_gvbpp(g, lone_pair_correlating=True).span_residual > 1e-3
