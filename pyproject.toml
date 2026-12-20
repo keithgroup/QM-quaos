@@ -1,0 +1,23 @@
+[build-system]
+requires = ["setuptools>=64"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "quao"
+version = "0.1.0"
+description = "Quasi-atomic orbitals of RHF, GVB-PP or any orbital space, in PySCF"
+readme = "README.md"
+license = {text = "Apache-2.0"}
+requires-python = ">=3.8"
+authors = [{name = "John A. Keith"}]
+dependencies = ["numpy", "scipy", "pyscf>=2.0"]
+
+[project.optional-dependencies]
+gvb = ["gvbpp"]
+test = ["pytest>=7.0", "gvbpp"]
+
+[tool.setuptools]
+packages = ["quao"]
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]
